@@ -63,6 +63,11 @@ service cloud.firestore {
       return !exists(state) || get(state).data.get('applied', false) == false;
     }
 
+    function validSubmissionWrite(id) {
+      let data = request.resource.data;
+      return validSubmission(id, data) && submissionUnlocked(data.classNumber);
+    }
+
     match /submissions/{id} {
       allow get: if admin() || (
         verifiedGoogleUser()
@@ -72,10 +77,11 @@ service cloud.firestore {
 
       allow list: if admin();
 
-      allow create, update: if verifiedGoogleUser()
-        && (resource == null || resource.data.ownerUid == request.auth.uid)
-        && validSubmission(id, request.resource.data)
-        && submissionUnlocked(request.resource.data.classNumber);
+      allow create: if verifiedGoogleUser() && validSubmissionWrite(id);
+
+      allow update: if verifiedGoogleUser()
+        && resource.data.ownerUid == request.auth.uid
+        && validSubmissionWrite(id);
     }
 
     function validAverages(a) {
