@@ -8,13 +8,7 @@ const stepNodes = [...document.querySelectorAll('[data-step]')]
 const progressNodes = [...document.querySelectorAll('[data-progress]')]
 const units = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 const submissionErrors = {
-  'permission-denied': 'Firestore에서 제출 기록의 쓰기 권한을 거부했습니다.',
-  'feedback-read-denied': 'Firestore에서 반별 피드백 상태의 읽기 권한을 거부했습니다.',
-  'feedback-read-denied-verified': 'Google 로그인과 이메일 인증을 확인했지만 Firestore에서 피드백 읽기를 거부했습니다.',
-  'firestore-reauth-required': 'Firestore에 사용할 Google 로그인 정보를 갱신하지 못했습니다. 다시 로그인해 주세요.',
-  'submission-read-denied': 'Firestore에서 모둠 제출 기록의 읽기 권한을 거부했습니다.',
-  'submission-owner-mismatch': '이 모둠의 기록은 처음 제출한 계정으로만 수정할 수 있습니다.',
-  'feedback-already-applied': '이 반은 피드백이 이미 반영되어 기록이 잠겨 있습니다.',
+  'permission-denied': 'Firestore에서 모둠 기록의 저장을 거부했습니다. 처음 제출한 계정인지 또는 피드백이 이미 반영됐는지 확인해 주세요.',
   unauthenticated: 'Firestore에서 로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.',
   unavailable: 'Firestore에 연결할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
   'deadline-exceeded': 'Firestore 응답 시간이 초과되었습니다. 잠시 뒤 다시 시도해 주세요.',
@@ -86,7 +80,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
     else if (release?.applied && countGroups(release.confirmedGroups) === groupCount) waitingStatus.textContent = '7개 모둠이 피드백을 확인했습니다.'
     else if (release?.active === false) waitingStatus.textContent = '교사가 피드백 보기를 비활성화했습니다.'
     else if (!openFeedback.disabled) waitingStatus.textContent = '피드백을 확인할 수 있습니다.'
-    else waitingStatus.textContent = '교사의 피드백 반영을 기다리고 있습니다.'
+    else waitingStatus.textContent = '기록을 저장했습니다. 교사의 피드백 반영을 기다리고 있습니다.'
   }
 
   function clearTeam() {
@@ -116,31 +110,40 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   }
 
   function watchTeam(scope) {
-    // The data source supplies the saved attempt and release state for the selected class and round.
-    stopWatching = records.watchTeam(scope, (snapshot) => {
-      if (team !== scope) return
-      const previousReleaseId = release?.id
-      release = snapshot.release
-      const feedbackClosed = release?.active === false
-      if (step === 'feedback' && feedbackClosed && !byId('student-view').hidden) {
-        byId('step-feedback').hidden = true
-        stopWatching?.()
-        location.replace('./')
-        return
-      }
-      if (snapshot.attempt && !attempt) {
-        loadAttempt(snapshot.attempt)
+    stopWatching = records.watchTeam(scope, {
+      onAttempt(savedAttempt) {
+        if (team !== scope || !savedAttempt || attempt) return
+        loadAttempt(savedAttempt)
+        refreshWaiting()
         show('waiting')
-      } else if (step === 'feedback' && (feedbackClosed || (release?.id !== previousReleaseId && canOpenFeedback(release)))) {
-        show('waiting')
-      }
-      waitingError = ''
-      refreshWaiting()
-    }, () => {
-      if (team !== scope) return
-      release = null
-      waitingError = '피드백 상태를 불러올 수 없습니다.'
-      refreshWaiting()
+      },
+      onRelease(nextRelease) {
+        if (team !== scope) return
+        const previousReleaseId = release?.id
+        release = nextRelease
+        const feedbackClosed = release?.active === false
+        if (step === 'feedback' && feedbackClosed && !byId('student-view').hidden) {
+          byId('step-feedback').hidden = true
+          stopWatching?.()
+          location.replace('./')
+          return
+        }
+        if (step === 'feedback' && (feedbackClosed || (release?.id !== previousReleaseId && canOpenFeedback(release)))) {
+          show('waiting')
+        }
+        waitingError = ''
+        refreshWaiting()
+      },
+      onError(source) {
+        if (team !== scope) return
+        if (source === 'release') {
+          release = null
+          waitingError = '기록을 저장했습니다. 피드백 상태를 불러올 수 없습니다.'
+        } else {
+          waitingError ||= '저장된 모둠 기록을 불러올 수 없습니다.'
+        }
+        refreshWaiting()
+      },
     })
   }
 
@@ -187,6 +190,11 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   flightForm.addEventListener('submit', async (event) => {
     event.preventDefault()
     if (!team || step !== 'flight' || submitFlight.disabled) return
+    if (release?.applied) {
+      flightError.textContent = '이 반은 피드백이 이미 반영되어 기록이 잠겨 있습니다.'
+      flightError.hidden = false
+      return
+    }
     const { landingCell } = flightForm.elements
     if (!isValidLandingCell(landingCell.valueAsNumber)) {
       flightError.textContent = '착륙한 칸 번호를 양의 정수로 입력하세요.'
@@ -215,7 +223,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
         ? `기록을 저장할 수 없습니다. 오류 코드 ${code}`
         : '기록을 저장할 수 없습니다. 다시 시도해 주세요.'
       const message = submissionErrors[code] ?? fallback
-      const path = error?.documentPath ?? (code === 'permission-denied' ? `submissions/${scope.classNumber}_${scope.teamNumber}` : '')
+      const path = code === 'permission-denied' ? `submissions/${scope.classNumber}_${scope.teamNumber}` : ''
       flightError.textContent = path ? `${message} (${path})` : message
       flightError.hidden = false
     } finally {

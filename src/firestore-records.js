@@ -1,6 +1,5 @@
 import { getApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { collection, doc, getDocsFromServer, getFirestore, onSnapshot, runTransaction } from 'firebase/firestore'
+import { collection, doc, getDocsFromServer, getFirestore, onSnapshot, runTransaction, setDoc } from 'firebase/firestore'
 import { groupCount } from './classroom.js'
 import { calculateDesignAverages, canOpenFeedback, isCompleteAttempt } from './feedback.js'
 
@@ -30,34 +29,28 @@ function watchPair(first, second, onNext, onError) {
   }
 }
 
-async function readForSubmission(transaction, reference, deniedCode) {
-  try {
-    return (await transaction.get(reference)).data()
-  } catch (error) {
-    if (error?.code !== 'permission-denied') throw error
-    throw Object.assign(new Error('Firestore submission read denied', { cause: error }), {
-      code: deniedCode,
-      documentPath: reference.path,
-    })
-  }
-}
-
 export function createFirestoreRecords() {
   if (import.meta.env.VITE_FIRESTORE_RECORDS_ENABLED !== 'true') return null
 
-  const app = getApp()
-  const database = getFirestore(app)
+  const database = getFirestore(getApp())
   const submissions = collection(database, 'submissions')
   const groupDocument = (classNumber, teamNumber) => doc(submissions, `${classNumber}_${teamNumber}`)
   const feedbackDocument = (classNumber) => doc(database, 'feedback', String(classNumber))
 
   return {
-    watchTeam({ uid, classNumber, teamNumber }, onNext, onError) {
-      return watchPair(groupDocument(classNumber, teamNumber), feedbackDocument(classNumber),
-        (submission, feedback) => {
-          const entry = submission.data()
-          onNext({ attempt: entry?.ownerUid === uid ? entry : null, release: feedback.data() ?? null })
-        }, onError)
+    watchTeam({ uid, classNumber, teamNumber }, { onAttempt, onRelease, onError }) {
+      const stopAttempt = onSnapshot(groupDocument(classNumber, teamNumber), { includeMetadataChanges: true },
+        (snapshot) => {
+          if (snapshot.metadata.hasPendingWrites) return
+          const entry = snapshot.data()
+          onAttempt(entry?.ownerUid === uid ? entry : null)
+        }, () => onError('attempt'))
+      const stopRelease = onSnapshot(feedbackDocument(classNumber),
+        (snapshot) => onRelease(snapshot.data() ?? null), () => onError('release'))
+      return () => {
+        stopAttempt()
+        stopRelease()
+      }
     },
 
     watchClass(classNumber, onNext, onError) {
@@ -70,42 +63,11 @@ export function createFirestoreRecords() {
 
     async saveAttempt({ uid, classNumber, teamNumber }, attempt) {
       if (!isCompleteAttempt(attempt)) throw new Error('Incomplete submission')
-      const group = groupDocument(classNumber, teamNumber)
-      const feedback = feedbackDocument(classNumber)
-      const save = () => runTransaction(database, async (transaction) => {
-        const release = await readForSubmission(transaction, feedback, 'feedback-read-denied')
-        if (release?.applied) {
-          throw Object.assign(new Error('Feedback has already been applied'), { code: 'feedback-already-applied' })
-        }
-        const submission = await readForSubmission(transaction, group, 'submission-read-denied')
-        if (submission && submission.ownerUid !== uid) {
-          throw Object.assign(new Error('Submission belongs to another account'), { code: 'submission-owner-mismatch' })
-        }
-        const { design, landingCell, flightStates } = attempt
-        transaction.set(group, { ownerUid: uid, classNumber, teamNumber, design, landingCell, flightStates })
+      const { design, landingCell, flightStates } = attempt
+      // Submission rules enforce ownership and check the feedback lock on the server.
+      await setDoc(groupDocument(classNumber, teamNumber), {
+        ownerUid: uid, classNumber, teamNumber, design, landingCell, flightStates,
       })
-      try {
-        await save()
-      } catch (error) {
-        if (error?.code !== 'feedback-read-denied') throw error
-
-        const auth = getAuth(app)
-        const user = auth.currentUser
-        const token = user?.uid === uid ? await user.getIdTokenResult(true).catch(() => null) : null
-        if (!token || auth.currentUser !== user || token.signInProvider !== 'google.com'
-          || token.claims.email_verified !== true || token.claims.aud !== app.options.projectId
-          || typeof token.claims.email !== 'string' || !/^[^@]+@[^@]+$/.test(token.claims.email)) {
-          error.code = 'firestore-reauth-required'
-          throw error
-        }
-
-        try {
-          await save()
-        } catch (retryError) {
-          if (retryError?.code === 'feedback-read-denied') retryError.code = 'feedback-read-denied-verified'
-          throw retryError
-        }
-      }
     },
 
     async activateFeedback(classNumber, release) {
