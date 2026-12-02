@@ -112,10 +112,10 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   function watchTeam(scope) {
     stopWatching = records.watchTeam(scope, {
       onAttempt(savedAttempt) {
-        if (team !== scope || !savedAttempt || attempt) return
+        if (team !== scope || !savedAttempt || (attempt && step !== 'waiting')) return
         loadAttempt(savedAttempt)
         refreshWaiting()
-        show('waiting')
+        if (step !== 'waiting') show('waiting')
       },
       onRelease(nextRelease) {
         if (team !== scope) return
