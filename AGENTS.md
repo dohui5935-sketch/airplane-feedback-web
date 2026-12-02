@@ -10,6 +10,6 @@
 
 ## 빌드와 배포
 
-Vite의 기본 진입점인 루트의 `index.html`과 기본 출력 폴더인 `dist/`를 사용합니다. `npm run build`로 빌드를 검증합니다.
+Vite는 루트의 `index.html`, `student.html`, `teacherMonitor.html`을 `dist/`에 빌드합니다. `npm run build`로 빌드를 검증합니다.
 
 GitHub 저장소를 Netlify에 연결할 때 **Build command**에는 `npm run build`, **Publish directory**에는 `dist`를 입력합니다.

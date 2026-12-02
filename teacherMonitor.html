@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#132d47" />
+    <meta name="description" content="학급별 무동력 비행기 실습 제출 현황과 추천 기준을 확인합니다." />
+    <title>교사 모니터링 | 비행 실험실</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell header-inner teacher-shell">
+        <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">↗</span> 비행 실험실</a>
+        <nav class="view-nav" aria-label="활동 화면">
+          <a href="./student.html">학생</a>
+          <a href="./teacherMonitor.html" aria-current="page">교사</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="teacher-view" class="shell workspace teacher-shell" hidden>
+      <div class="workspace-heading">
+        <p class="teacher-context">2차 평가 · 교사</p>
+        <h1 id="teacher-title" tabindex="-1">모둠 제출 현황</h1>
+      </div>
+
+      <div class="teacher-grid">
+        <aside class="panel teacher-panel teacher-filter-panel" aria-label="관리자 계정과 기록 필터">
+          <div class="teacher-account">
+            <h2>관리자 계정</h2>
+            <strong id="teacher-name" hidden></strong>
+            <p id="teacher-email"></p>
+          </div>
+          <fieldset>
+            <legend>학급</legend>
+            <div id="teacher-classes" class="teacher-filter-options teacher-class-options"></div>
+          </fieldset>
+          <fieldset>
+            <legend>모둠 <span>복수 선택</span></legend>
+            <div id="teacher-teams" class="teacher-filter-options"></div>
+          </fieldset>
+          <template id="teacher-filter-template"><label><input /><span></span></label></template>
+        </aside>
+
+        <section class="panel teacher-panel" aria-labelledby="teacher-records-title">
+          <div class="teacher-records-heading">
+            <h2 id="teacher-records-title">모둠별 기록</h2>
+            <button id="teacher-reset" class="button button-danger" type="button" disabled>모든 정보 초기화</button>
+          </div>
+          <p id="teacher-action-status" class="status" role="status"></p>
+          <p id="teacher-records-status" class="status" role="status">확인할 반을 선택하세요.</p>
+          <p id="teacher-filter-status" class="status" role="status" hidden>표시할 모둠을 선택하세요.</p>
+          <div id="teacher-table-wrap" class="teacher-table-wrap" role="region" aria-label="모둠별 기록 표" tabindex="0" hidden>
+            <table class="teacher-table" aria-labelledby="teacher-records-title">
+              <thead><tr><th scope="col">모둠</th><th scope="col">설계 정보 (cm)</th><th scope="col">비행 결과</th><th scope="col">제출</th><th scope="col">관리</th></tr></thead>
+              <tbody id="teacher-rows"></tbody>
+            </table>
+          </div>
+          <template id="teacher-row-template">
+            <table><tbody>
+              <tr>
+                <th scope="row" data-team></th>
+                <td>
+                  <dl class="record-design">
+                    <div><dt>몸체</dt><dd data-design="body"></dd></div>
+                    <div><dt>집게 위치</dt><dd data-design="clip"></dd></div>
+                    <div><dt>왼쪽 날개</dt><dd data-design="leftWing"></dd></div>
+                    <div><dt>오른쪽 날개</dt><dd data-design="rightWing"></dd></div>
+                  </dl>
+                </td>
+                <td><p data-landing></p><p class="record-flight-state" data-flight-state></p></td>
+                <td><span class="record-status" data-record-status></span></td>
+                <td><button class="button button-danger record-delete" type="button" data-delete disabled>삭제</button></td>
+              </tr>
+            </tbody></table>
+          </template>
+        </section>
+
+        <aside class="teacher-sidebar" aria-label="제출 현황과 추천 기준">
+          <section class="panel teacher-panel teacher-release" aria-labelledby="teacher-release-title">
+            <h2 id="teacher-release-title">제출 완료 모둠</h2>
+            <p class="submission-total" aria-live="polite" aria-atomic="true"><strong id="teacher-completed">—</strong> <span>/ <span id="teacher-total"></span>모둠</span></p>
+            <progress id="teacher-completion-bar" aria-label="모둠 제출 진행률" hidden></progress>
+            <button id="teacher-enable-feedback" class="button button-primary" type="button" disabled>피드백 보기 활성화</button>
+            <button id="teacher-disable-feedback" class="button button-quiet" type="button" disabled>피드백 보기 비활성화</button>
+            <p id="teacher-feedback-status" class="status" role="status">학급을 선택하면 피드백 공개 상태를 확인할 수 있습니다.</p>
+          </section>
+
+          <section class="panel teacher-panel" aria-labelledby="teacher-averages-title">
+            <h2 id="teacher-averages-title">추천 기준 평균</h2>
+            <p class="teacher-criteria">전체 누적 기록 · 10점 이상 · 활공함</p>
+            <dl class="teacher-metrics">
+              <div><dt>몸체 대비 왼쪽 날개</dt><dd id="teacher-average-left">—</dd></div>
+              <div><dt>몸체 대비 오른쪽 날개</dt><dd id="teacher-average-right">—</dd></div>
+              <div><dt>몸체 대비 무게중심 위치</dt><dd id="teacher-average-clip">—</dd></div>
+            </dl>
+            <p id="teacher-averages-status" class="status" role="status"></p>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/src/admin.js"></script>
+  </body>
+</html>

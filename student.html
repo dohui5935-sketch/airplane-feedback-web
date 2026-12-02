@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#132d47" />
+    <meta name="description" content="모둠의 비행기 설계와 비행 결과를 입력하고 피드백을 확인합니다." />
+    <title>학생 활동 | 비행 실험실</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">↗</span> 비행 실험실</a>
+        <nav class="view-nav" aria-label="활동 화면">
+          <a href="#student" aria-current="page">학생</a>
+          <a href="./teacherMonitor.html">교사</a>
+        </nav>
+        <div id="student-account" class="header-account">
+          <div id="student-identity" class="student-identity" hidden>
+            <strong id="student-name"></strong>
+            <span id="student-email"></span>
+          </div>
+          <button id="sign-out" class="button button-quiet sign-out" type="button" hidden>로그아웃</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="student-view" class="shell workspace">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="hero-label">2차 평가 결과 기록 · 3차 평가 준비</p>
+          <h1 id="student-title" tabindex="-1">무동력 비행기<br />설계 피드백</h1>
+          <p class="hero-description">모둠의 설계와 비행 결과를 기록하고<br class="desktop-break" /> 다음 비행에서 바꿔 볼 치수를 확인하세요.</p>
+        </div>
+        <div class="hero-illustration" aria-hidden="true">
+          <canvas id="hero-plane" width="800" height="560"></canvas>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="panel activity">
+          <p id="account-error" class="error" role="alert" hidden></p>
+          <p id="team-label" class="team-label" hidden></p>
+          <section id="step-login" data-step="login" aria-labelledby="login-title">
+            <h2 id="login-title" tabindex="-1">학교 계정으로 로그인</h2>
+            <p class="section-description"><strong>@young-dong.ms.kr</strong> 학교 Google 계정으로 참여하세요.</p>
+            <button id="sign-in" class="button button-primary google-button" type="button" disabled>
+              Google로 로그인
+            </button>
+            <p id="auth-status" class="status" role="status">로그인 설정을 확인하고 있습니다.</p>
+          </section>
+
+          <section id="step-team" data-step="team" aria-labelledby="team-title" hidden>
+            <h2 id="team-title" tabindex="-1">학급과 모둠 선택</h2>
+            <form id="team-form">
+              <div class="field-grid">
+                <label class="field">학급
+                  <select name="classNumber" required><option value="">학급을 선택하세요</option></select>
+                </label>
+                <label class="field">모둠
+                  <select name="teamNumber" required><option value="">모둠을 선택하세요</option></select>
+                </label>
+              </div>
+              <div class="actions"><button class="button button-primary" type="submit">설계 조건 입력</button></div>
+            </form>
+          </section>
+
+          <section id="step-design" data-step="design" aria-labelledby="design-title" hidden>
+            <h2 id="design-title" tabindex="-1">설계 조건</h2>
+            <p class="section-description">2차 평가에서 사용한 비행기의 치수를 입력하세요.</p>
+            <form id="design-form">
+              <div class="field-grid">
+                <label class="field">몸체 길이 (cm)<input name="body" type="number" min="0" step="any" required /></label>
+                <label class="field">앞코에서 집게까지의 거리 (cm)<input name="clip" type="number" min="0" step="any" required /></label>
+                <label class="field">왼쪽 날개 길이 (cm)<input name="leftWing" type="number" min="0" step="any" required /></label>
+                <label class="field">오른쪽 날개 길이 (cm)<input name="rightWing" type="number" min="0" step="any" required /></label>
+              </div>
+              <div class="actions">
+                <button class="button button-quiet" type="button" data-back="team">이전</button>
+                <button class="button button-primary" type="submit">비행 결과 입력</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="step-flight" data-step="flight" aria-labelledby="flight-title" hidden>
+            <h2 id="flight-title" tabindex="-1">비행 결과</h2>
+            <p class="section-description">2차 평가에서 착륙한 칸과 관찰한 비행 상태를 기록하세요.</p>
+            <form id="flight-form">
+              <label class="field landing-field">착륙한 칸 번호<input name="landingCell" type="number" min="1" step="1" required /></label>
+              <fieldset>
+                <legend>비행 상태 <span>복수 선택</span></legend>
+                <div class="choices">
+                  <label><input type="checkbox" name="flightState" value="좌로 휨" /> 좌로 휨</label>
+                  <label><input type="checkbox" name="flightState" value="우로 휨" /> 우로 휨</label>
+                  <label><input type="checkbox" name="flightState" value="팔랑거림" /> 팔랑거림</label>
+                  <label><input type="checkbox" name="flightState" value="활공함" /> 활공함</label>
+                </div>
+              </fieldset>
+              <p id="flight-error" class="error" role="alert" hidden></p>
+              <div class="actions">
+                <button class="button button-quiet" type="button" data-back="design">이전</button>
+                <button id="submit-flight" class="button button-primary" type="submit">기록 완료</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="step-waiting" data-step="waiting" aria-labelledby="waiting-title" hidden>
+            <h2 id="waiting-title" tabindex="-1">피드백 대기 중</h2>
+            <p class="section-description">7개 모둠이 제출한 뒤 교사가 피드백 보기를 켜면 버튼이 자동으로 활성화됩니다.</p>
+            <p id="waiting-status" class="status" role="status"></p>
+            <div class="actions">
+              <button id="edit-flight" class="button button-quiet" type="button" data-back="flight">입력 수정</button>
+              <button id="open-feedback" class="button button-primary" type="button" disabled>피드백 보기</button>
+            </div>
+          </section>
+
+          <section id="step-feedback" data-step="feedback" aria-labelledby="feedback-title" hidden>
+            <h2 id="feedback-title" tabindex="-1">설계 피드백</h2>
+            <p class="section-description">현재 설계와 추천 설계를 비교하세요. 점은 앞코에서부터 잰 집게 위치입니다.</p>
+            <figure class="comparison">
+              <canvas id="feedback-plane" width="800" height="560" role="img" aria-label="현재 비행기와 추천 비행기의 평면 실루엣 비교"></canvas>
+              <figcaption class="legend"><span class="current-key">현재 설계</span><span class="recommended-key">추천 설계</span></figcaption>
+            </figure>
+            <table class="measurements">
+              <thead><tr><th scope="col">항목</th><th scope="col">현재 (cm)</th><th scope="col">추천 (cm)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">몸체</th><td data-current="body"></td><td data-recommended="body"></td></tr>
+                <tr><th scope="row">왼쪽 날개</th><td data-current="leftWing"></td><td data-recommended="leftWing"></td></tr>
+                <tr><th scope="row">오른쪽 날개</th><td data-current="rightWing"></td><td data-recommended="rightWing"></td></tr>
+                <tr><th scope="row">앞코에서 집게까지</th><td data-current="clip"></td><td data-recommended="clip"></td></tr>
+              </tbody>
+            </table>
+            <p id="recommendation-status" class="status" role="status"></p>
+            <div class="actions">
+              <a id="survey-link" class="button button-primary" href="#survey">설문조사 열기</a>
+            </div>
+          </section>
+        </div>
+
+        <aside class="panel progress" aria-labelledby="progress-title">
+          <h2 id="progress-title">활동 순서</h2>
+          <ol>
+            <li data-progress="login" aria-current="step">학교 계정 로그인</li>
+            <li data-progress="team">학급과 모둠 선택</li>
+            <li data-progress="design">설계 조건 입력</li>
+            <li data-progress="flight">비행 결과 입력</li>
+            <li data-progress="waiting">피드백 대기</li>
+            <li data-progress="feedback">피드백과 설문</li>
+          </ol>
+        </aside>
+      </div>
+    </main>
+
+    <main id="survey-view" class="shell workspace" hidden>
+      <div class="workspace-heading">
+        <h1 id="survey-title" tabindex="-1">활동 설문</h1>
+      </div>
+      <form id="survey-form" class="panel activity survey-form">
+        <div class="field-grid">
+          <label class="field">학급
+            <select name="classNumber" required><option value="">학급을 선택하세요</option></select>
+          </label>
+          <label class="field">모둠
+            <select name="teamNumber" required><option value="">모둠을 선택하세요</option></select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>웹사이트가 도움이 되었나요?</legend>
+          <div class="choices survey-choices">
+            <label><input type="radio" name="helpfulness" value="도움이 거의 되지 않았다" data-no-help required /> 도움이 거의 되지 않았다</label>
+            <label><input type="radio" name="helpfulness" value="도움이 일부 되었다" required /> 도움이 일부 되었다</label>
+            <label><input type="radio" name="helpfulness" value="도움이 많이 되었다" required /> 도움이 많이 되었다</label>
+          </div>
+        </fieldset>
+        <fieldset id="survey-reasons" hidden disabled>
+          <legend>어떤 점이 도움이 되었나요? <span>복수 선택 가능</span></legend>
+          <div id="survey-helped" class="choices survey-choices" hidden>
+            <label><input type="checkbox" name="reasons" value="잘 한 모둠의 설계 정보를 보고 고칠 점을 알 수 있어서 좋았다" /> 잘 한 모둠의 설계 정보를 보고 고칠 점을 알 수 있어서 좋았다</label>
+            <label><input type="checkbox" name="reasons" value="육안 관찰보다 더 체계적인 것 같아서 좋았다" /> 육안 관찰보다 더 체계적인 것 같아서 좋았다</label>
+            <label><input type="checkbox" name="reasons" value="우리 모둠이 잘한 점을 구체적으로 알 수 있었다" /> 우리 모둠이 잘한 점을 구체적으로 알 수 있었다</label>
+            <label><input type="checkbox" name="reasons" value="비행기의 원리를 이해하는 데 도움이 되었다" /> 비행기의 원리를 이해하는 데 도움이 되었다</label>
+          </div>
+          <div id="survey-not-helped" class="choices survey-choices" hidden>
+            <label><input type="checkbox" name="reasons" value="도움이 되지 않아서 모르겠다" /> 도움이 되지 않아서 모르겠다</label>
+          </div>
+        </fieldset>
+        <div class="actions">
+          <a href="#student" class="button button-quiet">학생 활동으로</a>
+          <button id="survey-submit" class="button button-primary" type="submit">응답 보내기</button>
+        </div>
+        <p id="survey-status" class="status" role="status"></p>
+      </form>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,60 +1,41 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import { drawHero } from './feedback.js'
+import { createSchoolAuth } from './school-auth.js'
+import { startStudentFlow } from './student.js'
+import { startSurveyForm } from './survey.js'
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+drawHero(document.getElementById('hero-plane'))
+const prefillSurvey = startSurveyForm()
 
-<div class="ticks"></div>
+function updateView(focusHeading = false) {
+  const survey = location.hash === '#survey'
+  document.getElementById('student-view').hidden = survey
+  document.getElementById('survey-view').hidden = !survey
+  document.getElementById('student-account').hidden = survey
+  const studentLink = document.querySelector('.view-nav a[href="#student"]')
+  if (survey) studentLink.removeAttribute('aria-current')
+  else studentLink.setAttribute('aria-current', 'page')
+  if (focusHeading) document.getElementById(survey ? 'survey-title' : 'student-title').focus()
+}
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+updateView()
+window.addEventListener('hashchange', () => updateView(true))
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+let auth = null
+let loginMessage
+try {
+  auth = await createSchoolAuth()
+} catch {
+  loginMessage = 'Firebase 로그인 설정을 확인해 주세요.'
+}
 
-setupCounter(document.querySelector('#counter'))
+const firestore = auth && import.meta.env.VITE_FIRESTORE_RECORDS_ENABLED === 'true'
+  ? await import('./firestore-records.js').catch(() => null)
+  : null
+
+startStudentFlow({
+  auth,
+  records: firestore?.createFirestoreRecords() ?? null,
+  prefillSurvey,
+  loginMessage,
+})

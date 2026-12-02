@@ -1,3 +1,12 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-export default defineConfig({})
+const pages = ['index.html', 'student.html', 'teacherMonitor.html']
+
+export default defineConfig({
+  build: {
+    rolldownOptions: {
+      input: pages.map((page) => fileURLToPath(new URL(page, import.meta.url))),
+    },
+  },
+})
