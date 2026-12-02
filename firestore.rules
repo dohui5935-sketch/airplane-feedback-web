@@ -1,0 +1,174 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedGoogleUser() {
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function admin() {
+      return verifiedGoogleUser()
+        && request.auth.uid in ['fk29mM6oEtXZbFzrpjN26kSuJcY2'];
+    }
+
+    function validClassId(classId) {
+      return classId.matches('([1-9]|1[0-3])');
+    }
+
+    function groupPath(classId, team) {
+      return /databases/$(database)/documents/submissions/$(classId + '_' + string(team));
+    }
+
+    function positive(n) {
+      return n is number && n > 0 && n - n == 0;
+    }
+
+    function validDesign(d) {
+      return d is map
+        && d.keys().hasOnly(['body', 'leftWing', 'rightWing', 'clip'])
+        && positive(d.body)
+        && positive(d.leftWing)
+        && positive(d.rightWing)
+        && d.clip is number
+        && d.clip >= 0
+        && d.clip <= d.body;
+    }
+
+    function validSubmission(id, d) {
+      return d.keys().hasOnly([
+          'ownerUid', 'classNumber', 'teamNumber', 'design',
+          'landingCell', 'flightStates'
+        ])
+        && d.ownerUid == request.auth.uid
+        && d.classNumber is int
+        && d.classNumber >= 1
+        && d.classNumber <= 13
+        && d.teamNumber is int
+        && d.teamNumber >= 1
+        && d.teamNumber <= 7
+        && id == string(d.classNumber) + '_' + string(d.teamNumber)
+        && validDesign(d.design)
+        && d.landingCell is int
+        && d.landingCell >= 1
+        && d.landingCell <= 9007199254740991
+        && d.flightStates is list
+        && d.flightStates.size() == d.flightStates.toSet().size()
+        && d.flightStates.hasOnly(['좌로 휨', '우로 휨', '팔랑거림', '활공함']);
+    }
+
+    function submissionUnlocked(classNumber) {
+      let state = /databases/$(database)/documents/feedback/$(string(classNumber));
+      return !exists(state) || get(state).data.get('applied', false) == false;
+    }
+
+    match /submissions/{id} {
+      allow get: if admin() || (
+        verifiedGoogleUser()
+        && id.matches('([1-9]|1[0-3])_[1-7]')
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+      );
+
+      allow list: if admin();
+
+      allow create, update: if verifiedGoogleUser()
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && validSubmission(id, request.resource.data)
+        && submissionUnlocked(request.resource.data.classNumber);
+    }
+
+    function validAverages(a) {
+      return a == null || (
+        a is map
+        && a.keys().hasOnly(['leftRatio', 'rightRatio', 'clipRatio', 'count'])
+        && positive(a.leftRatio)
+        && positive(a.rightRatio)
+        && a.clipRatio is number
+        && a.clipRatio >= 0
+        && a.clipRatio <= 1
+        && a.count is int
+        && a.count >= 1
+        && a.count <= 91
+      );
+    }
+
+    function activation(classId, d) {
+      return d.keys().hasOnly([
+          'id', 'active', 'applied', 'submittedGroups', 'confirmedGroups', 'averages'
+        ])
+        && d.id is string
+        && d.id.size() == 36
+        && d.active == true
+        && d.applied == true
+        && d.submittedGroups == [1, 2, 3, 4, 5, 6, 7]
+        && d.confirmedGroups == []
+        && validAverages(d.averages)
+        && exists(groupPath(classId, 1))
+        && exists(groupPath(classId, 2))
+        && exists(groupPath(classId, 3))
+        && exists(groupPath(classId, 4))
+        && exists(groupPath(classId, 5))
+        && exists(groupPath(classId, 6))
+        && exists(groupPath(classId, 7));
+    }
+
+    function releaseActive(d) {
+      let active = d.get('active', null);
+      return (active == null ? d.get('applied', false) : active) == true;
+    }
+
+    function deactivation() {
+      return releaseActive(resource.data)
+        && request.resource.data.active == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+    }
+
+    function appendOwnGroup(classId, old, next, team) {
+      return team is int
+        && team >= 1
+        && team <= 7
+        && team in resource.data.submittedGroups
+        && !(team in old)
+        && next == old.concat([team])
+        && get(groupPath(classId, team)).data.ownerUid == request.auth.uid;
+    }
+
+    function confirmation(classId) {
+      let old = resource.data.get('confirmedGroups', []);
+      let next = request.resource.data.get('confirmedGroups', []);
+
+      return verifiedGoogleUser()
+        && releaseActive(resource.data)
+        && resource.data.get('applied', false) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedGroups'])
+        && old is list
+        && next is list
+        && old.size() < 7
+        && next.size() == old.size() + 1
+        && appendOwnGroup(classId, old, next, next[old.size()]);
+    }
+
+    match /feedback/{classId} {
+      // Students read this path before a release document exists.
+      allow get: if verifiedGoogleUser() && validClassId(classId);
+
+      allow create: if validClassId(classId)
+        && admin()
+        && activation(classId, request.resource.data);
+
+      allow update: if validClassId(classId) && (
+        (
+          admin() && (
+            deactivation()
+            || (
+              request.resource.data.id != resource.data.get('id', '')
+              && activation(classId, request.resource.data)
+            )
+          )
+        )
+        || confirmation(classId)
+      );
+    }
+  }
+}

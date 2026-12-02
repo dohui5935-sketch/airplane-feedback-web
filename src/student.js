@@ -7,6 +7,18 @@ const byId = (id) => document.getElementById(id)
 const stepNodes = [...document.querySelectorAll('[data-step]')]
 const progressNodes = [...document.querySelectorAll('[data-progress]')]
 const units = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
+const submissionErrors = {
+  'permission-denied': 'Firestore에서 제출 기록의 쓰기 권한을 거부했습니다.',
+  'feedback-read-denied': 'Firestore에서 반별 피드백 상태의 읽기 권한을 거부했습니다.',
+  'feedback-read-denied-verified': 'Google 로그인과 이메일 인증을 확인했지만 Firestore에서 피드백 읽기를 거부했습니다.',
+  'firestore-reauth-required': 'Firestore에 사용할 Google 로그인 정보를 갱신하지 못했습니다. 다시 로그인해 주세요.',
+  'submission-read-denied': 'Firestore에서 모둠 제출 기록의 읽기 권한을 거부했습니다.',
+  'submission-owner-mismatch': '이 모둠의 기록은 처음 제출한 계정으로만 수정할 수 있습니다.',
+  'feedback-already-applied': '이 반은 피드백이 이미 반영되어 기록이 잠겨 있습니다.',
+  unauthenticated: 'Firestore에서 로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.',
+  unavailable: 'Firestore에 연결할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',
+  'deadline-exceeded': 'Firestore 응답 시간이 초과되었습니다. 잠시 뒤 다시 시도해 주세요.',
+}
 
 function renderFeedback(design, release) {
   const recommendation = recommendDesign(design.body, release.referenceDesigns ?? [], release.averages)
@@ -196,9 +208,15 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
       attempt = entry
       refreshWaiting()
       show('waiting')
-    } catch {
+    } catch (error) {
       if (team !== scope) return
-      flightError.textContent = '기록을 저장할 수 없습니다. 다시 시도해 주세요.'
+      const code = error?.code
+      const fallback = typeof code === 'string' && /^[a-z-]+$/.test(code)
+        ? `기록을 저장할 수 없습니다. 오류 코드 ${code}`
+        : '기록을 저장할 수 없습니다. 다시 시도해 주세요.'
+      const message = submissionErrors[code] ?? fallback
+      const path = error?.documentPath ?? (code === 'permission-denied' ? `submissions/${scope.classNumber}_${scope.teamNumber}` : '')
+      flightError.textContent = path ? `${message} (${path})` : message
       flightError.hidden = false
     } finally {
       if (team === scope) submitFlight.disabled = false

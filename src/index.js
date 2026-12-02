@@ -30,7 +30,7 @@ async function startHomeLogin() {
   const signIn = document.getElementById('home-sign-in')
   const signOut = document.getElementById('home-sign-out')
   const entryLinks = document.getElementById('home-entry-links')
-  const signInPrompt = `@${schoolDomain} 학교 Google 계정으로 로그인해 주세요.`
+  const signInPrompt = `@${schoolDomain} 학교 Google 계정으로 로그인해 주세요. 개인 Google 계정도 사용할 수 있습니다.`
   let auth
   try {
     auth = await createSchoolAuth()
@@ -56,7 +56,7 @@ async function startHomeLogin() {
     signIn.disabled = signedIn
 
     if (signedIn) {
-      status.textContent = '학교 계정으로 로그인했습니다.'
+      status.textContent = 'Google 계정으로 로그인했습니다.'
       followPreviousLink()
     } else if (wasSignedIn) {
       status.textContent = signInPrompt
@@ -65,7 +65,7 @@ async function startHomeLogin() {
 
   signIn.addEventListener('click', async () => {
     signIn.disabled = true
-    status.textContent = 'Google 로그인 창에서 학교 계정을 선택해 주세요.'
+    status.textContent = 'Google 로그인 창에서 사용할 계정을 선택해 주세요.'
     try {
       await auth.signIn()
     } catch (error) {
