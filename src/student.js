@@ -83,20 +83,24 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
     else waitingStatus.textContent = '기록을 저장했습니다. 교사의 피드백 반영을 기다리고 있습니다.'
   }
 
-  function clearTeam() {
-    stopWatching?.()
-    stopWatching = undefined
-    team = null
+  function clearAttempt() {
     design = null
     attempt = null
-    release = null
-    waitingError = ''
-    confirming = false
     designForm.reset()
     flightForm.reset()
     for (const input of designForm.querySelectorAll('input')) input.setCustomValidity('')
     flightError.hidden = true
     submitFlight.disabled = false
+  }
+
+  function clearTeam() {
+    stopWatching?.()
+    stopWatching = undefined
+    team = null
+    release = null
+    waitingError = ''
+    confirming = false
+    clearAttempt()
   }
 
   function loadAttempt(savedAttempt) {
@@ -112,7 +116,19 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   function watchTeam(scope) {
     stopWatching = records.watchTeam(scope, {
       onAttempt(savedAttempt) {
-        if (team !== scope || !savedAttempt || (attempt && step !== 'waiting')) return
+        if (team !== scope) return
+        if (!savedAttempt) {
+          if (!attempt) return
+          if (step === 'waiting' || step === 'feedback') {
+            clearAttempt()
+            show('design')
+          } else {
+            attempt = null
+          }
+          refreshWaiting()
+          return
+        }
+        if (attempt && step !== 'waiting') return
         loadAttempt(savedAttempt)
         refreshWaiting()
         if (step !== 'waiting') show('waiting')
@@ -121,7 +137,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
         if (team !== scope) return
         const previousReleaseId = release?.id
         release = nextRelease
-        const feedbackClosed = release?.active === false
+        const feedbackClosed = !release || release.active === false
         if (step === 'feedback' && feedbackClosed && !byId('student-view').hidden) {
           byId('step-feedback').hidden = true
           stopWatching?.()

@@ -75,7 +75,7 @@ service cloud.firestore {
         && (resource == null || resource.data.ownerUid == request.auth.uid)
       );
 
-      allow list: if admin();
+      allow list, delete: if admin();
 
       allow create: if verifiedGoogleUser() && validSubmissionWrite(id);
 
@@ -158,6 +158,8 @@ service cloud.firestore {
     match /feedback/{classId} {
       // Students read this path before a release document exists.
       allow get: if verifiedGoogleUser() && validClassId(classId);
+
+      allow delete: if validClassId(classId) && admin();
 
       allow create: if validClassId(classId)
         && admin()

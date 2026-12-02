@@ -1,6 +1,6 @@
 import { getApp } from 'firebase/app'
-import { collection, doc, getDocsFromServer, getFirestore, onSnapshot, runTransaction, setDoc } from 'firebase/firestore'
-import { groupCount } from './classroom.js'
+import { collection, doc, getDocsFromServer, getFirestore, onSnapshot, runTransaction, setDoc, writeBatch } from 'firebase/firestore'
+import { classCount, groupCount } from './classroom.js'
 import { calculateDesignAverages, canOpenFeedback, isCompleteAttempt } from './feedback.js'
 
 function watchPair(first, second, onNext, onError) {
@@ -41,12 +41,15 @@ export function createFirestoreRecords() {
     watchTeam({ uid, classNumber, teamNumber }, { onAttempt, onRelease, onError }) {
       const stopAttempt = onSnapshot(groupDocument(classNumber, teamNumber), { includeMetadataChanges: true },
         (snapshot) => {
-          if (snapshot.metadata.hasPendingWrites) return
+          if (snapshot.metadata.hasPendingWrites || (!snapshot.exists() && snapshot.metadata.fromCache)) return
           const entry = snapshot.data()
           onAttempt(entry?.ownerUid === uid ? entry : null)
         }, () => onError('attempt'))
-      const stopRelease = onSnapshot(feedbackDocument(classNumber),
-        (snapshot) => onRelease(snapshot.data() ?? null), () => onError('release'))
+      const stopRelease = onSnapshot(feedbackDocument(classNumber), { includeMetadataChanges: true },
+        (snapshot) => {
+          if (!snapshot.exists() && snapshot.metadata.fromCache) return
+          onRelease(snapshot.data() ?? null)
+        }, () => onError('release'))
       return () => {
         stopAttempt()
         stopRelease()
@@ -68,6 +71,24 @@ export function createFirestoreRecords() {
       await setDoc(groupDocument(classNumber, teamNumber), {
         ownerUid: uid, classNumber, teamNumber, design, landingCell, flightStates,
       })
+    },
+
+    async deleteAttempt(classNumber, teamNumber) {
+      const batch = writeBatch(database)
+      batch.delete(groupDocument(classNumber, teamNumber))
+      batch.delete(feedbackDocument(classNumber))
+      await batch.commit()
+    },
+
+    async resetAll() {
+      const batch = writeBatch(database)
+      for (let classNumber = 1; classNumber <= classCount; classNumber += 1) {
+        batch.delete(feedbackDocument(classNumber))
+        for (let teamNumber = 1; teamNumber <= groupCount; teamNumber += 1) {
+          batch.delete(groupDocument(classNumber, teamNumber))
+        }
+      }
+      await batch.commit()
     },
 
     async activateFeedback(classNumber, release) {

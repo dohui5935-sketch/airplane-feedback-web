@@ -1,7 +1,7 @@
 import { classCount, flightStateLabel, groupCount } from './classroom.js'
 import { calculateDesignAverages, canOpenFeedback, isCompleteAttempt, isValidLandingCell } from './feedback.js'
 
-const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
+const ratio = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
 const length = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 
 export function startTeacherView(records) {
@@ -106,7 +106,7 @@ export function startTeacherView(records) {
 
     const averages = calculateDesignAverages(snapshot?.referenceDesigns ?? [])
     for (const [key, cell] of Object.entries(averageCells)) {
-      cell.textContent = averages ? percent.format(averages[key]) : '—'
+      cell.textContent = averages ? ratio.format(averages[key]) : '—'
     }
     averagesStatus.textContent = averages
       ? `기준에 포함된 기록 ${averages.count}건`
@@ -187,13 +187,13 @@ export function startTeacherView(records) {
     const { classNumber } = selection
     const teamNumber = Number(button.dataset.delete)
     const teamLabel = `${classNumber}반 ${teamNumber}모둠`
-    changeRecords(`${teamLabel} 기록을 삭제할까요?`, `${teamLabel} 기록을 삭제했습니다.`,
+    changeRecords(`${teamLabel} 기록을 삭제하고 해당 반의 피드백을 초기화할까요?`, `${teamLabel} 기록을 삭제했습니다.`,
       () => records.deleteAttempt(classNumber, teamNumber))
   })
 
   reset.addEventListener('click', () => {
     if (reset.disabled) return
-    changeRecords('모든 정보를 초기화할까요?', '초기화를 완료했습니다.', () => records.resetAll())
+    changeRecords('전체 반의 제출 기록과 피드백을 초기화할까요?', '전체 기록을 초기화했습니다.', () => records.resetAll())
   })
 
   async function changeFeedback(active) {
