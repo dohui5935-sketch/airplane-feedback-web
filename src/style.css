@@ -290,9 +290,9 @@ legend span { margin-left: .25rem; color: var(--muted); font-size: .875rem; font
 .comparison canvas { display: block; width: 100%; height: auto; }
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: .65rem .85rem; border-top: 1px solid var(--line); font-size: .875rem; }
 .legend span { display: inline-flex; align-items: center; gap: .4rem; }
-.legend span::before { width: 1.05rem; height: .5rem; border: 1px solid #566b80; border-radius: .15rem; content: ""; }
-.current-key::before { background: #b6d6ea; }
-.recommended-key::before { background: #1c537d; }
+.legend span::before { width: 1.35rem; border-top: 3px solid; content: ""; }
+.current-key::before { border-color: #10273a; }
+.recommended-key::before { border-color: #bd6b24; border-top-style: dashed; }
 
 .measurements { width: 100%; margin-top: .8rem; border-collapse: collapse; font-size: .9rem; }
 .measurements th, .measurements td { padding: .5rem .35rem; border-bottom: 1px solid var(--line); text-align: right; }

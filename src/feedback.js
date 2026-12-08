@@ -1,8 +1,8 @@
 import { countGroups, flightStateLabel, groupCount } from './classroom.js'
 
 const colors = {
-  current: { fill: '#b6d6ea', line: '#507b9b' },
-  recommended: { fill: '#1c537dbd', line: '#1c537d' },
+  current: { fill: '#18364f', line: '#10273a' },
+  recommended: { line: '#bd6b24' },
   hero: { fill: '#a6daf72c', line: '#a6daf7' },
 }
 
@@ -101,22 +101,22 @@ function tracePlane(context, body, left, right) {
 
 function drawPlane(context, dimensions, palette) {
   tracePlane(context, dimensions.body, dimensions.leftWing, dimensions.rightWing)
-  context.fillStyle = palette.fill
   context.strokeStyle = palette.line
   context.lineWidth = 3
   context.lineJoin = 'round'
-  context.fill()
+  if (palette.fill) {
+    context.fillStyle = palette.fill
+    context.fill()
+  }
   context.stroke()
 }
 
-function drawMarker(context, offset, radius, color, filled) {
+function drawMarker(context, offset, radius, color) {
   context.beginPath()
   context.arc(0, offset, radius, 0, Math.PI * 2)
-  if (filled) {
-    context.fillStyle = color
-    context.fill()
-  }
-  context.strokeStyle = filled ? '#fff' : color
+  context.fillStyle = color
+  context.fill()
+  context.strokeStyle = '#fff'
   context.lineWidth = 2.5
   context.stroke()
 }
@@ -136,7 +136,7 @@ export function drawHero(canvas) {
   context.stroke()
   context.setLineDash([])
   drawPlane(context, { body: 408, leftWing: 245, rightWing: 245 }, colors.hero)
-  drawMarker(context, 146, 8, '#ffd498', true)
+  drawMarker(context, 146, 8, '#ffd498')
   context.restore()
 }
 
@@ -162,14 +162,11 @@ export function drawComparison(canvas, current, recommended) {
   context.translate(canvas.width / 2 + (left / largest - right / largest) * scale / 2, (canvas.height - original.body) / 2)
   drawPlane(context, original, colors.current)
   if (revision) {
-    drawPlane(context, revision, colors.recommended)
-    tracePlane(context, original.body, original.leftWing, original.rightWing)
     context.setLineDash([7, 7])
-    context.strokeStyle = '#bee3fa'
-    context.stroke()
+    drawPlane(context, revision, colors.recommended)
     context.setLineDash([])
   }
-  drawMarker(context, original.clip, 11, colors.current.line, false)
-  if (revision) drawMarker(context, revision.clip, 6, colors.recommended.line, true)
+  drawMarker(context, original.clip, 11, colors.current.line)
+  if (revision) drawMarker(context, revision.clip, 6, colors.recommended.line)
   context.restore()
 }

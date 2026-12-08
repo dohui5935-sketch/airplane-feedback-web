@@ -59,7 +59,7 @@ service cloud.firestore {
         && d.landingCell <= 9007199254740991
         && d.flightStates is list
         && d.flightStates.size() == d.flightStates.toSet().size()
-        && d.flightStates.hasOnly(['좌로 휨', '우로 휨', '팔랑거림', '활공함']);
+        && d.flightStates.hasOnly(['좌로 휨', '우로 휨', '팔랑거림', '활공함', '투포환처럼 던짐']);
     }
 
     function submissionUnlocked(d) {
