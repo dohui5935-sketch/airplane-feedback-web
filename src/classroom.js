@@ -1,9 +1,13 @@
 export const classCount = 13
-export const groupCount = 7
+export const maxGroupCount = 8
 
-export function countGroups(groups) {
+export function groupCount(classNumber) {
+  return classNumber === 1 ? maxGroupCount : 7
+}
+
+export function countGroups(groups, total) {
   if (!Array.isArray(groups)) return 0
-  return new Set(groups.filter((group) => Number.isInteger(group) && group >= 1 && group <= groupCount)).size
+  return new Set(groups.filter((group) => Number.isInteger(group) && group >= 1 && group <= total)).size
 }
 
 export function flightStateLabel(value) {

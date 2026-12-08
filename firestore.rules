@@ -17,6 +17,10 @@ service cloud.firestore {
       return classId.matches('([1-9]|1[0-3])');
     }
 
+    function groupCount(classId) {
+      return classId == '1' ? 8 : 7;
+    }
+
     function groupPath(classId, team) {
       return /databases/$(database)/documents/submissions/$(classId + '_' + string(team));
     }
@@ -47,7 +51,7 @@ service cloud.firestore {
         && d.classNumber <= 13
         && d.teamNumber is int
         && d.teamNumber >= 1
-        && d.teamNumber <= 7
+        && d.teamNumber <= groupCount(string(d.classNumber))
         && id == string(d.classNumber) + '_' + string(d.teamNumber)
         && validDesign(d.design)
         && d.landingCell is int
@@ -58,20 +62,23 @@ service cloud.firestore {
         && d.flightStates.hasOnly(['좌로 휨', '우로 휨', '팔랑거림', '활공함']);
     }
 
-    function submissionUnlocked(classNumber) {
-      let state = /databases/$(database)/documents/feedback/$(string(classNumber));
-      return !exists(state) || get(state).data.get('applied', false) == false;
+    function submissionUnlocked(d) {
+      let state = /databases/$(database)/documents/feedback/$(string(d.classNumber));
+      return !exists(state)
+        || get(state).data.get('applied', false) == false
+        || (d.classNumber == 1 && d.teamNumber == 8
+          && !(8 in get(state).data.get('submittedGroups', [])));
     }
 
     function validSubmissionWrite(id) {
       let data = request.resource.data;
-      return validSubmission(id, data) && submissionUnlocked(data.classNumber);
+      return validSubmission(id, data) && submissionUnlocked(data);
     }
 
     match /submissions/{id} {
       allow get: if admin() || (
         verifiedGoogleUser()
-        && id.matches('([1-9]|1[0-3])_[1-7]')
+        && id.matches('(1_[1-8]|([2-9]|1[0-3])_[1-7])')
         && (resource == null || resource.data.ownerUid == request.auth.uid)
       );
 
@@ -95,11 +102,12 @@ service cloud.firestore {
         && a.clipRatio <= 1
         && a.count is int
         && a.count >= 1
-        && a.count <= 91
+        && a.count <= 92
       );
     }
 
     function activation(classId, d) {
+      let groups = [1, 2, 3, 4, 5, 6, 7];
       return d.keys().hasOnly([
           'id', 'active', 'applied', 'submittedGroups', 'confirmedGroups', 'averages'
         ])
@@ -107,7 +115,7 @@ service cloud.firestore {
         && d.id.size() == 36
         && d.active == true
         && d.applied == true
-        && d.submittedGroups == [1, 2, 3, 4, 5, 6, 7]
+        && d.submittedGroups == (classId == '1' ? groups.concat([8]) : groups)
         && d.confirmedGroups == []
         && validAverages(d.averages)
         && exists(groupPath(classId, 1))
@@ -116,7 +124,8 @@ service cloud.firestore {
         && exists(groupPath(classId, 4))
         && exists(groupPath(classId, 5))
         && exists(groupPath(classId, 6))
-        && exists(groupPath(classId, 7));
+        && exists(groupPath(classId, 7))
+        && (classId != '1' || exists(groupPath(classId, 8)));
     }
 
     function releaseActive(d) {
@@ -133,7 +142,7 @@ service cloud.firestore {
     function appendOwnGroup(classId, old, next, team) {
       return team is int
         && team >= 1
-        && team <= 7
+        && team <= groupCount(classId)
         && team in resource.data.submittedGroups
         && !(team in old)
         && next == old.concat([team])
@@ -150,7 +159,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedGroups'])
         && old is list
         && next is list
-        && old.size() < 7
+        && old.size() < resource.data.submittedGroups.size()
         && next.size() == old.size() + 1
         && appendOwnGroup(classId, old, next, next[old.size()]);
     }

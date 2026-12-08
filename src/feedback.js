@@ -20,11 +20,19 @@ export function isCompleteAttempt(attempt) {
   return isValidDesign(attempt?.design) && isValidLandingCell(attempt.landingCell) && Array.isArray(attempt.flightStates)
 }
 
-export function canOpenFeedback(release) {
+export function releasedGroupCount(release, classNumber) {
+  // A release published for class 1 before group 8 was added still applies to groups 1–7.
+  return classNumber === 1 && release?.submittedGroups?.length === groupCount()
+    ? groupCount()
+    : groupCount(classNumber)
+}
+
+export function canOpenFeedback(release, classNumber) {
+  const total = releasedGroupCount(release, classNumber)
   return Boolean(release?.id)
     && (release.active ?? release.applied) === true
-    && countGroups(release.submittedGroups) === groupCount
-    && countGroups(release.confirmedGroups) < groupCount
+    && countGroups(release.submittedGroups, total) === total
+    && countGroups(release.confirmedGroups, total) < total
 }
 
 export function calculateDesignAverages(referenceDesigns) {

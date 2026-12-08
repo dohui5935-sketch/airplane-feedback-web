@@ -1,5 +1,5 @@
-import { classCount, countGroups, fillOptions, flightStateLabel, groupCount } from './classroom.js'
-import { canOpenFeedback, drawComparison, isValidDesign, isValidLandingCell, recommendDesign } from './feedback.js'
+import { classCount, countGroups, fillOptions, flightStateLabel, groupCount, maxGroupCount } from './classroom.js'
+import { canOpenFeedback, drawComparison, isValidDesign, isValidLandingCell, recommendDesign, releasedGroupCount } from './feedback.js'
 
 export { canOpenFeedback } from './feedback.js'
 
@@ -30,6 +30,8 @@ function renderFeedback(design, release) {
 
 export function startStudentFlow({ auth, records, prefillSurvey, loginMessage }) {
   const teamForm = byId('team-form')
+  const classSelect = teamForm.elements.classNumber
+  const teamSelect = teamForm.elements.teamNumber
   const designForm = byId('design-form')
   const flightForm = byId('flight-form')
   const teamLabel = byId('team-label')
@@ -54,8 +56,9 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   let waitingError = ''
   let confirming = false
 
-  fillOptions(teamForm.elements.classNumber, classCount, '반')
-  fillOptions(teamForm.elements.teamNumber, groupCount, '모둠')
+  fillOptions(classSelect, classCount, '반')
+  updateTeamOptions()
+  classSelect.addEventListener('change', updateTeamOptions)
   byId('survey-link').addEventListener('click', () => {
     if (team) prefillSurvey(team)
   })
@@ -71,13 +74,28 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
     byId(`${step}-title`).focus()
   }
 
+  function updateTeamOptions() {
+    const selectedTeam = teamSelect.value
+    teamSelect.replaceChildren(teamSelect.options[0])
+    const total = groupCount(Number(classSelect.value))
+    fillOptions(teamSelect, total, '모둠')
+    teamSelect.value = Number(selectedTeam) <= total ? selectedTeam : ''
+  }
+
+  function submissionLocked() {
+    return release?.applied && (team?.teamNumber !== maxGroupCount || release.submittedGroups?.includes(maxGroupCount))
+  }
+
   function refreshWaiting() {
-    openFeedback.disabled = confirming || !records || !attempt || !canOpenFeedback(release)
-    byId('edit-flight').disabled = Boolean(release?.applied)
+    const total = releasedGroupCount(release, team?.classNumber)
+    openFeedback.disabled = confirming || !records || !attempt || !canOpenFeedback(release, team?.classNumber)
+      || !release.submittedGroups.includes(team?.teamNumber)
+    byId('edit-flight').disabled = Boolean(submissionLocked())
     if (waitingError) waitingStatus.textContent = waitingError
     else if (!records) waitingStatus.textContent = 'Firestore 연결 전입니다. 화면을 닫으면 입력한 기록이 사라집니다.'
     else if (confirming) waitingStatus.textContent = '피드백 확인을 기록하고 있습니다.'
-    else if (release?.applied && countGroups(release.confirmedGroups) === groupCount) waitingStatus.textContent = '7개 모둠이 피드백을 확인했습니다.'
+    else if (release?.applied && release.submittedGroups?.includes(team?.teamNumber)
+      && countGroups(release.confirmedGroups, total) === total) waitingStatus.textContent = `${total}개 모둠이 피드백을 확인했습니다.`
     else if (release?.active === false) waitingStatus.textContent = '교사가 피드백 보기를 비활성화했습니다.'
     else if (!openFeedback.disabled) waitingStatus.textContent = '피드백을 확인할 수 있습니다.'
     else waitingStatus.textContent = '기록을 저장했습니다. 교사의 피드백 반영을 기다리고 있습니다.'
@@ -144,7 +162,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
           location.replace('./')
           return
         }
-        if (step === 'feedback' && (feedbackClosed || (release?.id !== previousReleaseId && canOpenFeedback(release)))) {
+        if (step === 'feedback' && (feedbackClosed || (release?.id !== previousReleaseId && canOpenFeedback(release, scope.classNumber)))) {
           show('waiting')
         }
         waitingError = ''
@@ -206,7 +224,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
   flightForm.addEventListener('submit', async (event) => {
     event.preventDefault()
     if (!team || step !== 'flight' || submitFlight.disabled) return
-    if (release?.applied) {
+    if (submissionLocked()) {
       flightError.textContent = '이 반은 피드백이 이미 반영되어 기록이 잠겨 있습니다.'
       flightError.hidden = false
       return
@@ -294,6 +312,7 @@ export function startStudentFlow({ auth, records, prefillSurvey, loginMessage })
     accountError.hidden = true
     clearTeam()
     teamForm.reset()
+    updateTeamOptions()
     signOut.hidden = !user
     signIn.disabled = Boolean(user)
     if (user) show('team')

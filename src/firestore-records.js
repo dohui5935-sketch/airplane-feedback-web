@@ -84,7 +84,7 @@ export function createFirestoreRecords() {
       const batch = writeBatch(database)
       for (let classNumber = 1; classNumber <= classCount; classNumber += 1) {
         batch.delete(feedbackDocument(classNumber))
-        for (let teamNumber = 1; teamNumber <= groupCount; teamNumber += 1) {
+        for (let teamNumber = 1; teamNumber <= groupCount(classNumber); teamNumber += 1) {
           batch.delete(groupDocument(classNumber, teamNumber))
         }
       }
@@ -97,7 +97,7 @@ export function createFirestoreRecords() {
       const averages = calculateDesignAverages(snapshot.docs.map((document) => document.data()))
       const nextRelease = { ...release, averages }
       await runTransaction(database, async (transaction) => {
-        const groups = Array.from({ length: groupCount }, (_, index) => groupDocument(classNumber, index + 1))
+        const groups = Array.from({ length: groupCount(classNumber) }, (_, index) => groupDocument(classNumber, index + 1))
         const snapshots = await Promise.all(groups.map((group) => transaction.get(group)))
         if (!snapshots.every((snapshot) => isCompleteAttempt(snapshot.data()))) throw new Error('Incomplete class submissions')
         transaction.set(feedback, nextRelease)
@@ -123,7 +123,9 @@ export function createFirestoreRecords() {
           throw new Error('Feedback is unavailable')
         }
         if (release.confirmedGroups.includes(teamNumber)) return
-        if (!canOpenFeedback(release)) throw new Error('Feedback is unavailable')
+        if (!canOpenFeedback(release, classNumber) || !release.submittedGroups.includes(teamNumber)) {
+          throw new Error('Feedback is unavailable')
+        }
         transaction.update(feedback, { confirmedGroups: [...release.confirmedGroups, teamNumber] })
       })
     },

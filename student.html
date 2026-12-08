@@ -106,7 +106,7 @@
 
           <section id="step-waiting" data-step="waiting" aria-labelledby="waiting-title" hidden>
             <h2 id="waiting-title" tabindex="-1">피드백 대기 중</h2>
-            <p class="section-description">7개 모둠이 제출한 뒤 교사가 피드백 보기를 켜면 버튼이 자동으로 활성화됩니다.</p>
+            <p class="section-description">해당 반의 모든 모둠이 제출한 뒤 교사가 피드백 보기를 켜면 버튼이 자동으로 활성화됩니다.</p>
             <p id="waiting-status" class="status" role="status"></p>
             <div class="actions">
               <button id="edit-flight" class="button button-quiet" type="button" data-back="flight">입력 수정</button>
@@ -165,23 +165,23 @@
           </label>
         </div>
         <fieldset>
-          <legend>웹사이트가 도움이 되었나요?</legend>
+          <legend>피드백을 반영하였다</legend>
           <div class="choices survey-choices">
-            <label><input type="radio" name="helpfulness" value="도움이 거의 되지 않았다" data-no-help required /> 도움이 거의 되지 않았다</label>
-            <label><input type="radio" name="helpfulness" value="도움이 일부 되었다" required /> 도움이 일부 되었다</label>
-            <label><input type="radio" name="helpfulness" value="도움이 많이 되었다" required /> 도움이 많이 되었다</label>
+            <label><input type="radio" name="applied" value="예" required /> 예</label>
+            <label><input type="radio" name="applied" value="아니오" required /> 아니오</label>
           </div>
         </fieldset>
         <fieldset id="survey-reasons" hidden disabled>
-          <legend>어떤 점이 도움이 되었나요? <span>복수 선택 가능</span></legend>
+          <legend><strong id="survey-reasons-question"></strong> <span>복수 선택 가능</span></legend>
           <div id="survey-helped" class="choices survey-choices" hidden>
-            <label><input type="checkbox" name="reasons" value="잘 한 모둠의 설계 정보를 보고 고칠 점을 알 수 있어서 좋았다" /> 잘 한 모둠의 설계 정보를 보고 고칠 점을 알 수 있어서 좋았다</label>
-            <label><input type="checkbox" name="reasons" value="육안 관찰보다 더 체계적인 것 같아서 좋았다" /> 육안 관찰보다 더 체계적인 것 같아서 좋았다</label>
-            <label><input type="checkbox" name="reasons" value="우리 모둠이 잘한 점을 구체적으로 알 수 있었다" /> 우리 모둠이 잘한 점을 구체적으로 알 수 있었다</label>
-            <label><input type="checkbox" name="reasons" value="비행기의 원리를 이해하는 데 도움이 되었다" /> 비행기의 원리를 이해하는 데 도움이 되었다</label>
+            <label><input type="checkbox" name="reasons" value="잘 한 모둠의 설계 정보를 보고 고칠 수 있어서" /> 잘 한 모둠의 설계 정보를 보고 고칠 수 있어서</label>
+            <label><input type="checkbox" name="reasons" value="육안 관찰보다 체계적인 것 같아서" /> 육안 관찰보다 체계적인 것 같아서</label>
+            <label><input type="checkbox" name="reasons" value="비행기의 원리를 이해하는 데 도움이 되어서" /> 비행기의 원리를 이해하는 데 도움이 되어서</label>
           </div>
           <div id="survey-not-helped" class="choices survey-choices" hidden>
-            <label><input type="checkbox" name="reasons" value="도움이 되지 않아서 모르겠다" /> 도움이 되지 않아서 모르겠다</label>
+            <label><input type="checkbox" name="reasons" value="이미 설계가 충분하다고 생각해서" /> 이미 설계가 충분하다고 생각해서</label>
+            <label><input type="checkbox" name="reasons" value="설계를 수정하기에 시간이 부족할 것 같아서" /> 설계를 수정하기에 시간이 부족할 것 같아서</label>
+            <label><input type="checkbox" name="reasons" value="피드백이 이상하다고 생각해서" /> 피드백이 이상하다고 생각해서</label>
           </div>
         </fieldset>
         <div class="actions">

@@ -1,4 +1,4 @@
-import { classCount, flightStateLabel, groupCount } from './classroom.js'
+import { classCount, flightStateLabel, groupCount, maxGroupCount } from './classroom.js'
 import { calculateDesignAverages, canOpenFeedback, isCompleteAttempt, isValidLandingCell } from './feedback.js'
 
 const ratio = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })
@@ -29,7 +29,7 @@ export function startTeacherView(records) {
     rightRatio: byId('teacher-average-right'),
     clipRatio: byId('teacher-average-clip'),
   }
-  const rows = Array.from({ length: groupCount }, (_, index) => {
+  const rows = Array.from({ length: maxGroupCount }, (_, index) => {
     const row = rowTemplate.cloneNode(true)
     const teamNumber = index + 1
     row.querySelector('[data-team]').textContent = `${teamNumber}모둠`
@@ -39,8 +39,7 @@ export function startTeacherView(records) {
     return row
   })
   byId('teacher-rows').append(...rows)
-  byId('teacher-total').textContent = groupCount
-  progress.max = groupCount
+  const totalLabel = byId('teacher-total')
 
   function addFilters(container, count, type, name, unit) {
     return Array.from({ length: count }, (_, index) => {
@@ -57,7 +56,7 @@ export function startTeacherView(records) {
   }
 
   addFilters(classFilters, classCount, 'radio', 'classNumber', '반')
-  const teamChoices = addFilters(teamFilters, groupCount, 'checkbox', 'teamNumber', '모둠')
+  const teamChoices = addFilters(teamFilters, maxGroupCount, 'checkbox', 'teamNumber', '모둠')
   if (!canDelete && !canReset) actionStatus.textContent = records ? '기록 삭제와 초기화 연결을 준비 중입니다.' : 'Firestore 연결 후 삭제와 초기화를 사용할 수 있습니다.'
 
   let selection = null
@@ -66,19 +65,25 @@ export function startTeacherView(records) {
   const updatingClasses = new Set()
 
   function updateVisibleRows() {
-    for (const [index, row] of rows.entries()) row.hidden = !teamChoices[index].checked
+    const total = groupCount(selection?.classNumber)
+    for (const [index, row] of rows.entries()) {
+      const choice = teamChoices[index]
+      choice.closest('label').hidden = index >= total
+      row.hidden = index >= total || !choice.checked
+    }
     const noVisibleRows = rows.every((row) => row.hidden)
     tableWrap.hidden = !selection || noVisibleRows
     filterStatus.hidden = !selection || !noVisibleRows
   }
 
   function render() {
+    const total = groupCount(selection?.classNumber)
     const snapshot = selection?.snapshot
     const attempts = new Map((snapshot?.attempts ?? []).map((attempt) => [attempt.teamNumber, attempt]))
     const updating = updatingClasses.has(selection?.classNumber)
     let count = 0
     for (const [index, row] of rows.entries()) {
-      const entry = attempts.get(index + 1)
+      const entry = index < total ? attempts.get(index + 1) : null
       const design = entry?.design
       const hasLanding = isValidLandingCell(entry?.landingCell)
       const hasFlightStates = Array.isArray(entry?.flightStates)
@@ -101,6 +106,8 @@ export function startTeacherView(records) {
     reset.disabled = !canReset || changingRecords || updatingClasses.size > 0
     const countLabel = snapshot ? String(count) : '—'
     if (completed.textContent !== countLabel) completed.textContent = countLabel
+    totalLabel.textContent = total
+    progress.max = total
     progress.hidden = !snapshot
     progress.value = count
 
@@ -112,9 +119,9 @@ export function startTeacherView(records) {
       ? `기준에 포함된 기록 ${averages.count}건`
       : snapshot ? '기준에 해당하는 기록이 아직 없습니다.' : ''
 
-    const feedbackActive = canOpenFeedback(snapshot?.release)
+    const feedbackActive = canOpenFeedback(snapshot?.release, selection?.classNumber)
     const feedbackUnavailable = !canChangeFeedback || !snapshot || updating || changingRecords
-    enableFeedback.disabled = feedbackUnavailable || count !== groupCount
+    enableFeedback.disabled = feedbackUnavailable || count !== total
     disableFeedback.disabled = feedbackUnavailable || !feedbackActive
     enableFeedback.textContent = feedbackActive ? '피드백 보기 다시 활성화' : '피드백 보기 활성화'
 
@@ -129,7 +136,7 @@ export function startTeacherView(records) {
     else if (selection.feedbackFailed) feedbackStatus.textContent = '피드백 상태를 변경할 수 없습니다. 다시 시도해 주세요.'
     else if (!snapshot) feedbackStatus.textContent = '제출 현황을 확인하고 있습니다.'
     else if (feedbackActive) feedbackStatus.textContent = `${selection.classNumber}반 피드백 보기가 활성화되어 있습니다.`
-    else if (count < groupCount) feedbackStatus.textContent = '7개 모둠이 모두 제출하면 피드백 보기를 활성화할 수 있습니다.'
+    else if (count < total) feedbackStatus.textContent = `${total}개 모둠이 모두 제출하면 피드백 보기를 활성화할 수 있습니다.`
     else feedbackStatus.textContent = `${selection.classNumber}반 피드백 보기가 비활성화되어 있습니다.`
   }
 
@@ -210,7 +217,7 @@ export function startTeacherView(records) {
           id: crypto.randomUUID(),
           active: true,
           applied: true,
-          submittedGroups: rows.map((_, index) => index + 1),
+          submittedGroups: Array.from({ length: groupCount(classNumber) }, (_, index) => index + 1),
           confirmedGroups: [],
           averages: calculateDesignAverages(snapshot.referenceDesigns ?? []),
         }
